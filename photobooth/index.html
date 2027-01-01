@@ -25,6 +25,11 @@ button:disabled{opacity:.4}
 input{display:none}
 #formats{display:flex;gap:8px;margin-bottom:8px}#formats button[aria-pressed="true"]{background:linear-gradient(#f5f7f9,#a9afb7);color:var(--black)}
 #qrbox{margin-top:16px}#qr{display:inline-block;background:#fff;padding:14px;border-radius:10px;line-height:0}
+@media (min-width:700px) and (min-height:600px){
+main{max-width:max(600px,min(860px,calc((100vh - 300px)*4/3 + 32px)))}
+#strip{width:auto;max-width:100%;max-height:70vh}
+#count{font-size:12rem}
+}
 </style></head><body><main>
 <h1>2027</h1><p>New Year Photo Booth</p>
 <section id="capture">
