@@ -74,7 +74,7 @@ async function shoot(){
   const taken=[];
   for(let i=0;i<3;i++){
     say('Photo '+(i+1)+' of 3');
-    for(let n=3;n>0;n--){$('count').textContent=n;await wait(1000)}
+    for(let n=5;n>0;n--){$('count').textContent=n;await wait(1000)}
     $('count').textContent='';
     taken.push(crop(video,video.videoWidth,video.videoHeight,true));
     $('flash').classList.remove('on');void $('flash').offsetWidth;$('flash').classList.add('on');
