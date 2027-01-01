@@ -179,7 +179,7 @@ document.querySelectorAll('#formats button').forEach(b=>b.onclick=()=>show(b.dat
 
 function drawQR(link){
   $('qr').textContent='';
-  new QRCode($('qr'),{text:link,width:220,height:220});
+  new QRCode($('qr'),{text:link,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
   $('qrbox').hidden=false;say('');
 }
 
@@ -195,7 +195,7 @@ async function showQR(item){
       form.append('file',item.blob);form.append('upload_preset',UPLOAD_PRESET);
       const r=await fetch('https://api.cloudinary.com/v1_1/'+CLOUD_NAME+'/image/upload',{method:'POST',body:form});
       if(!r.ok) throw new Error('upload failed');
-      return (await r.json()).secure_url.replace('/upload/','/upload/fl_attachment/');
+      return new URL('save.html#'+(await r.json()).secure_url,location.href).href;
     })();
     item.link=await item.upload;
     if(item.blob===blob) drawQR(item.link);

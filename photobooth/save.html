@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your 2027 photos</title>
+<style>
+body{margin:0;background:#08080a;color:#d9dde2;font-family:-apple-system,system-ui,sans-serif;text-align:center}
+main{max-width:440px;margin:auto;padding:16px}
+button{width:100%;padding:16px;border:0;border-radius:99px;background:linear-gradient(#f5f7f9,#a9afb7);color:#08080a;font-size:1.1rem;font-weight:600}
+button:disabled{opacity:.5}
+img{max-width:100%;max-height:70vh;margin-top:14px;border-radius:6px}
+</style></head><body><main>
+<button id="save" disabled>Loading your photo...</button>
+<p id="help">Or press and hold the picture, then choose Save to Photos.</p>
+<img id="pic" alt="Your 2027 photos">
+</main>
+<script>
+const src=location.hash.slice(1), btn=document.getElementById('save'), help=document.getElementById('help');
+let file=null;
+(async()=>{
+  // only show photos from this booth's Cloudinary account
+  if(!src.startsWith('https://res.cloudinary.com/g5lmyohl/image/upload/')){btn.textContent='Photo not found';return}
+  document.getElementById('pic').src=src;
+  try{
+    const r=await fetch(src);
+    if(!r.ok) throw new Error();
+    file=new File([await r.blob()],'photobooth-2027.jpg',{type:'image/jpeg'});
+    if(!navigator.canShare?.({files:[file]})) throw new Error();
+    btn.disabled=false;btn.textContent='Save to Photos';
+  }catch(e){btn.hidden=true;help.textContent='Press and hold the picture, then choose Save to Photos or Download image.'}
+})();
+btn.onclick=async()=>{
+  try{await navigator.share({files:[file]});help.textContent='Done! If you chose Save Image, it is in your Photos.'}
+  catch(e){if(e.name!=='AbortError') help.textContent='Press and hold the picture, then choose Save to Photos.'}
+};
+help.textContent='Tap the button, then choose Save Image. Or press and hold the picture.';
+</script></body></html>
