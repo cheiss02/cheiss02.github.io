@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2027 Photo Booth</title>
+<meta name="claude:search" content="A New Year photo booth that takes three photos on a countdown timer and joins them into one silver and black 2027 photo strip. The strip can be shared or saved to send by text message.">
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--silver:#d9dde2;--dim:#8b9097;--black:#08080a}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#2a2c31,var(--black) 60%) var(--black);color:var(--silver);font-family:Montserrat,sans-serif;min-height:100vh;text-align:center}
+main{max-width:440px;margin:auto;padding:20px 16px 40px}
+h1{font-family:Limelight,serif;font-weight:400;font-size:4.5rem;margin:0;line-height:1;background:linear-gradient(160deg,#fff 20%,#8f959d 45%,#f4f6f8 60%,#9aa0a8 85%);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:6px 0 16px;letter-spacing:.3em;font-size:.75rem;text-transform:uppercase}
+#stage{position:relative;aspect-ratio:4/3;border:2px solid var(--silver);border-radius:8px;overflow:hidden;background:#000}
+video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:400 8rem Limelight,serif;text-shadow:0 0 20px #000;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.on{animation:f .4s}@keyframes f{from{opacity:1}to{opacity:0}}
+button,label.btn{display:block;width:100%;margin-top:12px;padding:15px;border-radius:99px;border:1px solid var(--silver);background:linear-gradient(#f5f7f9,#a9afb7);color:var(--black);font:600 1rem Montserrat,sans-serif;cursor:pointer}
+button.alt,label.btn{background:transparent;color:var(--silver)}
+button:disabled{opacity:.4}
+[hidden]{display:none!important}
+#strip{width:75%;margin-top:8px;border-radius:6px}
+#msg{letter-spacing:0;text-transform:none;color:var(--dim);font-size:.9rem;min-height:1.2em;margin-top:14px}
+input{display:none}
+#qrbox{margin-top:16px}#qr{display:inline-block;background:#fff;padding:14px;border-radius:10px;line-height:0}
+</style></head><body><main>
+<h1>2027</h1><p>New Year Photo Booth</p>
+<section id="capture">
+<div id="stage"><video id="video" autoplay playsinline muted></video><div id="count"></div><div id="flash"></div></div>
+<button id="start">Start camera</button>
+<label class="btn" id="pick">Or choose 3 photos<input id="files" type="file" accept="image/*" multiple></label>
+</section>
+<section id="result" hidden>
+<img id="strip" alt="Your 2027 photo strip">
+<div id="qrbox" hidden><div id="qr"></div><p>Scan to download</p></div>
+<button id="send">Text my photos</button>
+<button id="again" class="alt">Take new photos</button>
+</section>
+<p id="msg" aria-live="polite"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// QR SETUP: paste your two values from Cloudinary between the quotes
+const CLOUD_NAME='';
+const UPLOAD_PRESET='';
+
+const $=id=>document.getElementById(id), video=$('video'), W=960, H=720;
+let stream=null, blob=null, url=null;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const say=t=>$('msg').textContent=t;
+
+function crop(src,sw,sh,mirror){
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d'),s=Math.max(W/sw,H/sh);
+  if(mirror){x.translate(W,0);x.scale(-1,1)}
+  x.drawImage(src,(W-sw*s)/2,(H-sh*s)/2,sw*s,sh*s);
+  return c;
+}
+
+$('start').onclick=async()=>{
+  if(stream) return shoot();
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280}},audio:false});
+    video.srcObject=stream;await video.play();
+    $('start').textContent='Take 3 photos';say('');
+  }catch(e){say('The camera is not available here. Allow camera access and tap again, open this page in your web browser, or choose 3 photos.')}
+};
+
+async function shoot(){
+  $('start').disabled=true;$('pick').hidden=true;
+  const shots=[];
+  for(let i=0;i<3;i++){
+    say('Photo '+(i+1)+' of 3');
+    for(let n=3;n>0;n--){$('count').textContent=n;await wait(1000)}
+    $('count').textContent='';
+    shots.push(crop(video,video.videoWidth,video.videoHeight,true));
+    $('flash').classList.remove('on');void $('flash').offsetWidth;$('flash').classList.add('on');
+    await wait(800);
+  }
+  stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+  $('start').disabled=false;$('start').textContent='Start camera';$('pick').hidden=false;
+  await build(shots);
+}
+
+$('files').onchange=async e=>{
+  const list=[...e.target.files].slice(0,3);e.target.value='';
+  if(list.length<3) return say('Please choose 3 photos.');
+  try{
+    const shots=[];
+    for(const f of list){
+      const img=new Image(),u=URL.createObjectURL(f);img.src=u;await img.decode();
+      shots.push(crop(img,img.naturalWidth,img.naturalHeight,false));URL.revokeObjectURL(u);
+    }
+    await build(shots);
+  }catch(err){say('One of those photos could not be opened. Try JPG or PNG photos.')}
+};
+
+function silver(x,y0,y1){
+  const g=x.createLinearGradient(0,y0,1080,y1);
+  [[0,'#8f959d'],[.3,'#fff'],[.5,'#a8aeb6'],[.7,'#f4f6f8'],[1,'#858b93']].forEach(s=>g.addColorStop(...s));
+  return g;
+}
+
+async function build(shots){
+  await document.fonts.load('300px Limelight').catch(()=>{});
+  await document.fonts.load('600 40px Montserrat').catch(()=>{});
+  const c=document.createElement('canvas');c.width=1080;c.height=2760;
+  const x=c.getContext('2d');
+  x.fillStyle='#08080a';x.fillRect(0,0,1080,2760);
+  for(let i=0;i<140;i++){
+    x.fillStyle='rgba(217,221,226,'+(.2+Math.random()*.6)+')';
+    x.beginPath();x.arc(Math.random()*1080,Math.random()*2760,1+Math.random()*4,0,7);x.fill();
+  }
+  x.textAlign='center';
+  x.fillStyle=silver(x,40,300);x.font='250px Limelight,serif';x.fillText('2027',540,285);
+  shots.forEach((s,i)=>{
+    const y=350+i*750;
+    x.fillStyle=silver(x,y,y+H);x.fillRect(48,y-12,984,744);
+    x.drawImage(s,60,y);
+  });
+  x.fillStyle=silver(x,2580,2720);
+  x.font='84px Limelight,serif';x.fillText('Happy New Year',540,2665);
+  x.font='600 30px Montserrat,sans-serif';x.fillText('CHEERS TO 2027',540,2722);
+  blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));
+  if(url)URL.revokeObjectURL(url);
+  url=URL.createObjectURL(blob);$('strip').src=url;
+  $('capture').hidden=true;$('result').hidden=false;say('');
+  await showQR(blob);
+}
+
+async function showQR(photo){
+  $('qrbox').hidden=true;$('qr').textContent='';
+  if(!CLOUD_NAME||!UPLOAD_PRESET) return say('QR code is off until you add your Cloudinary details.');
+  say('Making your QR code...');
+  try{
+    const form=new FormData();
+    form.append('file',photo);form.append('upload_preset',UPLOAD_PRESET);
+    const r=await fetch('https://api.cloudinary.com/v1_1/'+CLOUD_NAME+'/image/upload',{method:'POST',body:form});
+    if(!r.ok) throw new Error('upload failed');
+    const link=(await r.json()).secure_url.replace('/upload/','/upload/fl_attachment/');
+    if(photo!==blob) return; // a newer strip replaced this one
+    new QRCode($('qr'),{text:link,width:220,height:220});
+    $('qrbox').hidden=false;say('');
+  }catch(e){if(photo===blob) say('The QR code could not be made. Check the internet and your Cloudinary details.')}
+}
+
+$('send').onclick=async()=>{
+  const name='photobooth-2027.jpg', file=new File([blob],name,{type:'image/jpeg'});
+  if(navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file]});return}
+    catch(e){if(e.name==='AbortError')return}
+  }
+  try{
+    const a=document.createElement('a');a.href=url;a.download=name;a.click();
+    say('Save the photo, then attach it in Messages. You can also press and hold the picture to save it.');
+  }catch(e){say('Press and hold the picture to save it, then attach it in Messages.')}
+};
+$('again').onclick=()=>{blob=null;$('result').hidden=true;$('capture').hidden=false;say('')};
+</script></body></html>
